@@ -1,16 +1,26 @@
-# React + Vite
+# Saga Pattern: 3D Interactive Visualizer
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A premium, interactive, 3D storytelling experience built with React and Framer Motion to explain the **Saga Pattern** for distributed transactions.
 
-Currently, two official plugins are available:
+## 🚀 Live Demo
+**[https://saga-pattern.netlify.app/](https://saga-pattern.netlify.app/)**
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Overview
+This visualizer breaks down the massive problem of data consistency in microservices and demonstrates how the Saga Pattern (Orchestration) solves it using Compensating Transactions.
 
-## React Compiler
+**Features:**
+*   **Story-Driven Flow:** Walks users through the evolution from a Monolith to Microservices, the inevitable failure state, and the Saga solution.
+*   **3D Isometric UI:** A sleek, glassmorphic 3D architecture grid with floating nodes.
+*   **Animated Particles:** Vector SVG paths with real-time glowing particles using `framer-motion` to symbolize network requests and database commits.
+*   **Compensating Commands:** Visualizes the "Undo" process by firing particles backwards from the Orchestrator to undo previous steps when a transaction fails.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
+*   React (Vite)
+*   Framer Motion
+*   Vanilla CSS (Custom 3D Isometric transforms)
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Run Locally
+```bash
+npm install
+npm run dev
+```
