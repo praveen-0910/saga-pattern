@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Saga Pattern Carousel Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;0,900;1,700;1,800;1,900&display=swap" rel="stylesheet">
+    <style>
+        body { background: #111; color: white; margin: 0; font-family: 'Montserrat', sans-serif; overflow-x: hidden; }
+        .controls { position: sticky; top: 0; background: #222; padding: 20px; z-index: 100; text-align: center; border-bottom: 1px solid #444; }
+        button { background: #f97316; color: white; padding: 12px 24px; font-size: 18px; font-weight: bold; border-radius: 8px; cursor: pointer; border: none; }
+        button:hover { background: #ea580c; }
+        
+        /* Render Container - Hidden full size */
+        #render-container {
+            position: absolute; left: -9999px; top: 0; display: flex; flex-direction: column; gap: 50px;
+        }
+
+        /* Preview Container */
+        .preview-container {
+            display: flex; flex-wrap: wrap; gap: 40px; padding: 40px; justify-content: center;
+        }
+        .slide-preview {
+            width: 1080px; height: 1350px;
+            transform-origin: top left; transform: scale(0.35);
+            margin-right: -702px; margin-bottom: -877px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* Actual Slide Container */
+        .slide {
+            width: 1080px; height: 1350px;
+            background-color: #1a1a1a; 
+            position: relative; overflow: hidden;
+            display: flex; flex-direction: column;
+            padding: 80px 100px;
+        }
+
+        /* The Purple Border Frame */
+        .frame { position: absolute; top: 40px; bottom: 40px; left: 40px; right: 40px; border: 4px solid #8b5cf6; pointer-events: none; z-index: 50; }
+
+        .header { display: flex; justify-content: space-between; font-size: 32px; font-weight: 600; z-index: 10; margin-bottom: 60px; }
+        .header-brand { line-height: 1.2; letter-spacing: -1px; }
+        .header-page { text-align: right; line-height: 1.2; font-size: 28px; }
+        
+        .footer { position: absolute; bottom: 80px; left: 100px; right: 100px; display: flex; justify-content: space-between; align-items: center; border-top: 3px solid #fff; padding-top: 30px; font-size: 28px; font-weight: 500; z-index: 10; }
+
+        /* Content bounds */
+        .content { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 10; padding-bottom: 120px; }
+
+        /* Slide 1 specific typography */
+        .title-huge { font-size: 140px; font-weight: 800; font-style: italic; line-height: 1.1; letter-spacing: -3px; display: flex; flex-direction: column; align-items: center; width: 100%; text-align: center; }
+        .title-orange { color: #f97316; margin-top: -10px; margin-bottom: 20px; font-size: 150px; }
+        .orange-block { display: inline-block; background-color: #f97316; color: #1a1a1a; padding: 15px 50px; transform: rotate(-3deg); font-weight: 900; }
+
+        /* Slide content lists */
+        .num-circ { width: 110px; height: 110px; background: white; color: #1a1a1a; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 70px; font-weight: 900; margin-right: 30px; flex-shrink: 0; }
+        .slide-title-wrap { display: flex; align-items: center; justify-content: center; margin-bottom: 50px; width: 100%; }
+        .slide-title-text { font-size: 85px; font-weight: 900; color: #f97316; line-height: 1.1; letter-spacing: -2px; text-transform: uppercase; text-align: left; }
+        
+        .dashed-div { display: flex; justify-content: center; gap: 20px; margin-bottom: 60px; width: 100%; }
+        .dashed-line { width: 20px; height: 8px; background: white; border-radius: 5px; }
+
+        .body-text { font-size: 46px; line-height: 1.5; text-align: center; color: #e5e7eb; font-weight: 500; padding: 0 40px; width: 100%; max-width: 850px; }
+        .body-text strong { color: #fff; font-weight: 800; }
+
+        /* Background Deco - Made fainter and pushed aside to avoid bad overlaps */
+        .bg-deco-line { position: absolute; width: 700px; height: 700px; border: 15px dashed rgba(255,255,255,0.15); border-radius: 40%; pointer-events: none; z-index: 0; transform: rotate(20deg); }
+
+        .loading-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 24px; z-index: 200; display: none; }
+        
+        /* Utility to force breaks on long words */
+        .break-words { word-break: break-word; }
+    </style>
+</head>
+<body>
+
+<div class="controls">
+    <h1 style="margin: 0 0 10px 0;">Slide Generator Tool</h1>
+    <button id="dl-btn" onclick="downloadAll()">Download 8 High-Res Slides</button>
+</div>
+
+<div class="loading-overlay" id="loader">
+    Generating Images... <br><span id="progress" style="color:#f97316; font-weight:bold; margin-top:10px;">0 / 8</span>
+</div>
+
+<!-- This is what the user sees -->
+<div class="preview-container" id="preview-slides"></div>
+
+<!-- This is the hidden full-res render area for html2canvas -->
+<div id="render-container"></div>
+
+<script>
+const slidesData = [
+  {
+    page: 1, type: 'title',
+    html: `
+      <div class="title-huge" style="margin-top: 100px;">
+        <div style="color: white; transform: rotate(-2deg); margin-bottom: 20px;">The</div>
+        <div class="title-orange" style="transform: rotate(2deg); font-size: 220px;">SAGA</div>
+        <div class="orange-block" style="margin-top: 40px; font-size: 140px;">Pattern</div>
+      </div>
+    `
+  },
+  {
+    page: 2, num: 1, title: 'The "Good<br>Old Days"',
+    bodyHTML: 'In a Monolith, you had ONE database.<br><br>If an order failed, the database simply triggered an SQL <strong style="color:#f97316;">ROLLBACK</strong>.<br><br>It was perfectly consistent.'
+  },
+  {
+    page: 3, num: 2, title: 'Microservice<br>Problem',
+    bodyHTML: 'Today, you have isolated Databases.<br><br>✅ Order DB Succeeds<br>✅ Payment DB Succeeds<br><span style="color:#ef4444; font-weight:bold;">❌ Inventory DB FAILS!</span><br><br><span style="color:#f87171">You cannot execute standard database rollbacks across a network!</span>'
+  },
+  {
+    page: 4, num: 3, title: 'Enter The<br>Saga Pattern',
+    bodyHTML: 'A Saga manages distributed transactions by breaking them down into local transactions.<br><br>It relies on an <strong style="color:#f97316;">Orchestrator</strong><br>(Your System\'s Conductor). 🎶'
+  },
+  {
+    page: 5, num: 4, title: 'The <br>Orchestrator',
+    bodyHTML: 'Instead of the services talking to each other directly, it acts as a central state manager.<br><br>It commands sequentially:<br><br>1. "Create Order"<br>2. "Charge Payment"<br>3. "Reserve Inventory"'
+  },
+  {
+    page: 6, num: 5, title: 'Compensating<br>Commands',
+    bodyHTML: 'What if step 3 fails? Previous steps already committed!<br><br>The Orchestrator immediately fires <strong style="color:#f97316;">Compensating Commands</strong> backwards ⏪.<br><br>Think of these as custom software <strong>Undo</strong> functions.'
+  },
+  {
+    page: 7, num: 6, title: 'Restoring<br>Consistency',
+    bodyHTML: '❌ "Inventory Failed!"<br><br>⏪ Orchestrator: "Payment, REFUND the user!"<br><br>⏪ Orchestrator: "Order, CANCEL the order!"<br><br><strong style="color:#f97316;">Your data is safe again.</strong>'
+  },
+  {
+    page: 8, type: 'title',
+    html: `
+      <div class="title-huge" style="margin-top: 100px;">
+        <div style="color: white; font-style: normal; font-size: 120px;">Want to see it</div>
+        <div class="orange-block" style="transform: rotate(-2deg); margin-top: 40px; font-size: 150px; padding: 20px 60px;">In Action?</div>
+      </div>
+      <div class="body-text" style="margin-top: 120px;">
+        I built a <strong>3D Interactive Visualizer</strong> to show this exact flow dynamically.<br><br>Link in the comments! 👇
+      </div>
+    `
+  }
+];
+
+const renderContainer = document.getElementById('render-container');
+const previewContainer = document.getElementById('preview-slides');
+
+slidesData.forEach(data => {
+    let contentHTML = '';
+
+    if (data.type === 'title') {
+        contentHTML = `<div class="content break-words">${data.html}</div>`;
+    } else {
+        contentHTML = `
+            <div class="content break-words">
+                <div class="slide-title-wrap">
+                    <div class="num-circ">${data.num}.</div>
+                    <div class="slide-title-text">${data.title}</div>
+                </div>
+                <div class="dashed-div">
+                    <div class="dashed-line"></div><div class="dashed-line"></div><div class="dashed-line"></div><div class="dashed-line"></div><div class="dashed-line"></div><div class="dashed-line"></div>
+                </div>
+                <div class="body-text">${data.bodyHTML}</div>
+            </div>
+        `;
+    }
+
+    const slideHTML = `
+        <div class="frame"></div>
+        <div class="bg-deco-line" style="${data.page % 2 === 0 ? 'left:-200px; top:100px;' : 'right:-250px; bottom:100px;'}"></div>
+        
+        <div class="header">
+            <div class="header-brand">System<br>Design</div>
+            <div class="header-page">
+                <span style="color: #f97316;">Read More</span><br>
+                <span style="color: #9ca3af; font-family: monospace; font-size: 24px;">Page 0${data.page}/08</span>
+            </div>
+        </div>
+
+        ${contentHTML}
+
+        <div class="footer">
+            <div style="color: #f97316;">@pr_veen</div>
+            <div style="display: flex; align-items: center; gap: 20px;">
+                Save This Post
+                <svg width="32" height="40" viewBox="0 0 24 32" fill="none" stroke="#f97316" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 4v24l8-6 8 6V4a2 2 0 00-2-2H6a2 2 0 00-2 2z"></path>
+                </svg>
+            </div>
+        </div>
+    `;
+
+    // Add to hidden render container
+    const renderSlide = document.createElement('div');
+    renderSlide.className = 'slide render-target';
+    renderSlide.id = `slide-render-${data.page}`;
+    renderSlide.innerHTML = slideHTML;
+    renderContainer.appendChild(renderSlide);
+
+    // Add scaled clone to visible preview container
+    const previewWrap = document.createElement('div');
+    previewWrap.className = 'slide-preview slide';
+    previewWrap.innerHTML = slideHTML;
+    previewContainer.appendChild(previewWrap);
+});
+
+// Using a more reliable programmatic download approach
+async function downloadAll() {
+    const loader = document.getElementById('loader');
+    const prog = document.getElementById('progress');
+    const renderTargets = document.querySelectorAll('.render-target');
+    
+    loader.style.display = 'flex';
+    document.getElementById('dl-btn').innerText = "Generating...";
+    
+    // Give browser a moment to render the overlay
+    await new Promise(r => setTimeout(r, 100));
+
+    for (let i = 0; i < renderTargets.length; i++) {
+        prog.innerText = `Rendering ${i + 1} / 8`;
+        const target = renderTargets[i];
+        
+        try {
+            const canvas = await html2canvas(target, {
+                scale: 1, // The container itself is 1080x1350, so scale 1 is native IG size
+                backgroundColor: '#1a1a1a',
+                logging: false,
+                useCORS: true
+            });
+            
+            // Convert to blob for reliable downloading in all browsers
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+            const url = window.URL.createObjectURL(blob);
+            
+            const link = document.createElement('a');
+            link.style.display = 'none';
+            link.href = url;
+            link.download = `Saga_Pattern_Slide_0${i + 1}.png`;
+            document.body.appendChild(link);
+            link.click();
+            
+            // Clean up
+            setTimeout(() => {
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(url);
+            }, 100);
+            
+            // Breathing room
+            await new Promise(r => setTimeout(r, 600));
+
+        } catch (e) {
+            console.error("Error generating slide " + (i+1), e);
+            alert("Error generating slide " + (i+1) + ". " + e.message);
+        }
+    }
+
+    loader.style.display = 'none';
+    document.getElementById('dl-btn').innerText = "Download 8 High-Res Slides";
+}
+</script>
+</body>
+</html>
